@@ -21,6 +21,7 @@ import { decideAdr, listAdrs, proposeAdr } from "../domain/adr.js";
 import { NODUS_ACCENT, NODUS_MARK } from "../core/brand.js";
 import { buildBrief } from "../domain/brief.js";
 import { readIfExists, writeAtomic } from "../core/fsutil.js";
+import { nextId } from "../core/ids.js";
 import { listSessions } from "../domain/sessions.js";
 import { NodusStore } from "../core/store.js";
 import { runSync } from "../domain/sync.js";
@@ -229,11 +230,12 @@ export function renderUiHtml(
   // Tasks board + manual user task creation (U-xxx)
   const taskFormNonce = crypto.randomBytes(16).toString("hex");
   actionNonces.set("__add_task__", taskFormNonce);
+  const nextUserTaskId = nextId(store.nodusDir, "U");
   const milestoneOpts = milestones
     .map((m) => `<option value="${esc(m.id)}">${esc(m.id)} · ${esc(m.title)}</option>`)
     .join("");
   const addTaskForm = `<details class="panel create-box">
-    <summary>+ Add Manual Task (U-xxx)</summary>
+    <summary>+ Add Manual Task (${esc(nextUserTaskId)})</summary>
     <form class="create-form" method="POST" action="/api/task/add">
       <input type="hidden" name="form_nonce" value="${esc(taskFormNonce)}"/>
       <div class="row">
@@ -287,8 +289,9 @@ export function renderUiHtml(
   // ADRs panel with per-action nonce & UI ADR proposal form
   const adrFormNonce = crypto.randomBytes(16).toString("hex");
   actionNonces.set("__propose_adr__", adrFormNonce);
+  const nextAdrId = nextId(store.nodusDir, "ADR");
   const proposeAdrForm = `<details class="panel create-box"${adrs.length === 0 ? " open" : ""}>
-    <summary>+ Propose New ADR</summary>
+    <summary>+ Propose New ADR (Next: ${esc(nextAdrId)})</summary>
     <form class="create-form" method="POST" action="/api/adr/propose">
       <input type="hidden" name="form_nonce" value="${esc(adrFormNonce)}"/>
       <div class="row">

@@ -47100,9 +47100,10 @@ function renderUiHtml(store, actionNonces, opts = {}) {
   }).join("")}</div>` : emptyState("No milestones yet", "Add one with nodus_milestone_add");
   const taskFormNonce = crypto2.randomBytes(16).toString("hex");
   actionNonces.set("__add_task__", taskFormNonce);
+  const nextUserTaskId = nextId(store.nodusDir, "U");
   const milestoneOpts = milestones.map((m) => `<option value="${esc2(m.id)}">${esc2(m.id)} \xB7 ${esc2(m.title)}</option>`).join("");
   const addTaskForm = `<details class="panel create-box">
-    <summary>+ Add Manual Task (U-xxx)</summary>
+    <summary>+ Add Manual Task (${esc2(nextUserTaskId)})</summary>
     <form class="create-form" method="POST" action="/api/task/add">
       <input type="hidden" name="form_nonce" value="${esc2(taskFormNonce)}"/>
       <div class="row">
@@ -47147,8 +47148,9 @@ function renderUiHtml(store, actionNonces, opts = {}) {
     ${backlog.length ? `<section>${sectionHead("backlog", "Backlog", "summary", backlog.length)}<div class="grid">${backlog.map((b) => card({ title: `${b.id} \xB7 ${b.title}`, tags: tag(b.priority), body: b.body ? `<p>${esc2(b.body)}</p>` : "<p class='dim'>No notes.</p>" })).join("")}</div></section>` : ""}`;
   const adrFormNonce = crypto2.randomBytes(16).toString("hex");
   actionNonces.set("__propose_adr__", adrFormNonce);
+  const nextAdrId = nextId(store.nodusDir, "ADR");
   const proposeAdrForm = `<details class="panel create-box"${adrs.length === 0 ? " open" : ""}>
-    <summary>+ Propose New ADR</summary>
+    <summary>+ Propose New ADR (Next: ${esc2(nextAdrId)})</summary>
     <form class="create-form" method="POST" action="/api/adr/propose">
       <input type="hidden" name="form_nonce" value="${esc2(adrFormNonce)}"/>
       <div class="row">

@@ -180,6 +180,24 @@ describe("Sessions, brief budget & UI ADR gate", () => {
       });
       expect(decideRes.status).toBe(303);
       expect(getAdr(store, "ADR-0001")?.frontmatter.status).toBe("accepted");
+
+      // Sequential ADR numbering continues regardless of accepted/proposed status
+      const secondPage = await (await fetch(`${baseUrl}/?tab=adrs`)).text();
+      expect(secondPage).toContain("Next: ADR-0002");
+      const secondAdrNonce = [...secondPage.matchAll(/name="form_nonce" value="([a-f0-9]+)"/g)][1][1];
+      const secondAdrRes = await fetch(`${baseUrl}/api/adr/propose`, {
+        method: "POST",
+        redirect: "manual",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          form_nonce: secondAdrNonce,
+          title: "Add Rate Limiting",
+          context: "Protect public endpoints",
+          decision: "Token bucket per IP",
+        }),
+      });
+      expect(secondAdrRes.status).toBe(303);
+      expect(getAdr(store, "ADR-0002")?.frontmatter.status).toBe("proposed");
     } finally {
       ui.close();
     }
