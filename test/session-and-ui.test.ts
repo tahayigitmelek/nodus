@@ -45,7 +45,7 @@ describe("Sessions, brief budget & UI ADR gate", () => {
     expect(brief).toContain("Finished login flow");
   });
 
-  it("serves local UI, requires token, and enforces nonce + typed confirmation for ADR approval", async () => {
+  it("serves local UI and enforces nonce + typed confirmation for ADR approval", async () => {
     const root = makeTmp();
     const store = new NodusStore(root);
     store.init();
@@ -59,11 +59,7 @@ describe("Sessions, brief budget & UI ADR gate", () => {
     try {
       const baseUrl = `http://127.0.0.1:${ui.port}`;
 
-      // Unauthorized without token
-      const unauth = await fetch(baseUrl);
-      expect(unauth.status).toBe(401);
-
-      // Authorized GET returns HTML with nonce
+      // GET returns HTML with nonce directly without URL token
       const pageRes = await fetch(ui.url);
       expect(pageRes.status).toBe(200);
       const html = await pageRes.text();
@@ -73,7 +69,7 @@ describe("Sessions, brief budget & UI ADR gate", () => {
       const nonce = nonceMatch![1];
 
       // Missing/bad nonce is rejected with 403
-      const badNonce = await fetch(`${baseUrl}/api/adr/decide?token=${ui.token}`, {
+      const badNonce = await fetch(`${baseUrl}/api/adr/decide`, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({
@@ -87,7 +83,7 @@ describe("Sessions, brief budget & UI ADR gate", () => {
       expect(badNonce.status).toBe(403);
 
       // Valid nonce + typed confirmation approves the ADR
-      const good = await fetch(`${baseUrl}/api/adr/decide?token=${ui.token}`, {
+      const good = await fetch(`${baseUrl}/api/adr/decide`, {
         method: "POST",
         redirect: "manual",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },

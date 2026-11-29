@@ -29,7 +29,6 @@ import type { Task, TaskStatus } from "./types.js";
 interface UiStateFile {
   pid: number;
   port: number;
-  token: string;
   url: string;
   started: string;
 }
@@ -135,7 +134,6 @@ const EXTRA_CSS = `
 
 export function renderUiHtml(
   store: NodusStore,
-  token: string,
   actionNonces: Map<string, string>,
   opts: { activeTab?: string; flash?: { msg: string; err?: boolean }; selectedFile?: string } = {},
 ): string {
@@ -214,7 +212,7 @@ export function renderUiHtml(
           if (fm.status === "proposed") {
             const nonce = crypto.randomBytes(16).toString("hex");
             actionNonces.set(fm.id, nonce);
-            approveForm = `<form class="adr-form" method="POST" action="/api/adr/decide?token=${encodeURIComponent(token)}">
+            approveForm = `<form class="adr-form" method="POST" action="/api/adr/decide">
               <input type="hidden" name="id" value="${esc(fm.id)}"/>
               <input type="hidden" name="nonce" value="${esc(nonce)}"/>
               <div class="dim">Human Decision Gate (type <code>${esc(fm.id)}</code> to confirm):</div>
@@ -288,7 +286,7 @@ export function renderUiHtml(
         <div class="file-list">${files
           .map(
             (f) =>
-              `<a class="file-btn${f === selectedFile ? " active" : ""}" href="/?token=${encodeURIComponent(token)}&tab=files&file=${encodeURIComponent(f)}">${esc(f)}</a>`,
+              `<a class="file-btn${f === selectedFile ? " active" : ""}" href="/?tab=files&file=${encodeURIComponent(f)}">${esc(f)}</a>`,
           )
           .join("")}</div>
         <div class="panel"><div class="dim">${esc(selectedFile)}</div><pre>${esc(fileContent)}</pre></div>
@@ -366,7 +364,7 @@ ${headerBar({
     });
   });
 
-  const es = new EventSource('/events?token=' + encodeURIComponent(${JSON.stringify(token)}));
+  const es = new EventSource('/events');
   const badge = document.getElementById('live-badge');
   es.addEventListener('change', () => location.reload());
   es.onerror = () => {
@@ -386,7 +384,7 @@ ${headerBar({
 export async function startUiServer(
   store: NodusStore,
   opts: { port?: number; open?: boolean; idleTimeoutMs?: number } = {},
-): Promise<{ url: string; port: number; token: string; reused: boolean; close: () => void }> {
+): Promise<{ url: string; port: number; reused: boolean; close: () => void }> {
   store.ensureExists();
   const existing = readRunningUi(store);
   if (existing) {
@@ -394,7 +392,6 @@ export async function startUiServer(
     return { ...existing, reused: true, close: () => {} };
   }
 
-  const token = crypto.randomBytes(18).toString("hex");
   const actionNonces = new Map<string, string>();
   const sseClients = new Set<http.ServerResponse>();
   let idleTimer: NodeJS.Timeout | undefined;
@@ -413,12 +410,6 @@ export async function startUiServer(
   const server = http.createServer((req, res) => {
     resetIdle();
     const u = new URL(req.url ?? "/", "http://127.0.0.1");
-    const reqToken = u.searchParams.get("token") ?? req.headers.authorization?.replace(/^Bearer\s+/i, "");
-    if (reqToken !== token) {
-      res.writeHead(401, { "Content-Type": "text/plain" });
-      res.end("Unauthorized: invalid token");
-      return;
-    }
 
     if (req.method === "GET" && u.pathname === "/events") {
       res.writeHead(200, {
@@ -456,7 +447,7 @@ export async function startUiServer(
           return;
         }
         if (confirmId !== id) {
-          const html = renderUiHtml(store, token, actionNonces, {
+          const html = renderUiHtml(store, actionNonces, {
             activeTab: "adrs",
             flash: { msg: `Confirmation mismatch: type "${id}" exactly to ${decision}.`, err: true },
           });
@@ -473,10 +464,10 @@ export async function startUiServer(
         try {
           actionNonces.delete(id);
           decideAdr(store, { id, decision, approver, channel: "ui", note });
-          res.writeHead(303, { Location: `/?token=${encodeURIComponent(token)}&tab=adrs` });
+          res.writeHead(303, { Location: "/?tab=adrs" });
           res.end();
         } catch (err) {
-          const html = renderUiHtml(store, token, actionNonces, {
+          const html = renderUiHtml(store, actionNonces, {
             activeTab: "adrs",
             flash: { msg: (err as Error).message, err: true },
           });
@@ -490,7 +481,7 @@ export async function startUiServer(
     if (req.method === "GET" && u.pathname === "/") {
       const tab = u.searchParams.get("tab") ?? "overview";
       const file = u.searchParams.get("file") ?? undefined;
-      const html = renderUiHtml(store, token, actionNonces, { activeTab: tab, selectedFile: file });
+      const html = renderUiHtml(store, actionNonces, { activeTab: tab, selectedFile: file });
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
       res.end(html);
       return;
@@ -525,9 +516,9 @@ export async function startUiServer(
 
   const addr = server.address();
   const port = typeof addr === "object" && addr ? addr.port : desiredPort;
-  const url = `http://127.0.0.1:${port}/?token=${token}`;
+  const url = `http://127.0.0.1:${port}/`;
 
-  const state: UiStateFile = { pid: process.pid, port, token, url, started: new Date().toISOString() };
+  const state: UiStateFile = { pid: process.pid, port, url, started: new Date().toISOString() };
   writeAtomic(store.p(".runtime/ui.json"), JSON.stringify(state, null, 2));
   resetIdle();
 
@@ -549,7 +540,6 @@ export async function startUiServer(
   return {
     url,
     port,
-    token,
     reused: false,
     close: () => server.close(),
   };
