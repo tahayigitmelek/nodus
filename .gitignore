@@ -1,0 +1,4 @@
+node_modules/
+.superpowers/
+.nodus/
+.assets-gen.mjs

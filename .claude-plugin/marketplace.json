@@ -1,0 +1,15 @@
+{
+  "name": "nodus",
+  "owner": {
+    "name": "tahayigitmelek",
+    "url": "https://github.com/tahayigitmelek"
+  },
+  "plugins": [
+    {
+      "name": "nodus",
+      "source": "./",
+      "description": "Persistent long-term memory, requirements, architecture governance, ADRs, tasks, and session continuity for AI coding agents"
+    }
+  ],
+  "description": "nodus: persistent project memory, ADRs, architecture drift detection, and session continuity"
+}

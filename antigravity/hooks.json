@@ -1,0 +1,30 @@
+{
+  "nodus": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "./scripts/nodus hook session-start --agent antigravity --format antigravity",
+        "timeout": 10
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "./scripts/nodus hook turn-end --agent antigravity --format antigravity",
+        "timeout": 15
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command|write_to_file|replace_file_content|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./scripts/nodus hook pre-tool-use --agent antigravity --format antigravity",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

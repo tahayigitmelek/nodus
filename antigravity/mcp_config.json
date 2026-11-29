@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "nodus": {
+      "command": "sh",
+      "args": [
+        "${PLUGIN_ROOT}/scripts/nodus",
+        "mcp"
+      ],
+      "env": {
+        "NODUS_AGENT": "antigravity"
+      }
+    }
+  }
+}

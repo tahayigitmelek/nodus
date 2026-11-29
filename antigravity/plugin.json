@@ -1,0 +1,12 @@
+{
+  "name": "nodus",
+  "version": "0.1.0",
+  "description": "Persistent long-term memory, requirements, architecture governance, ADRs, tasks, and session continuity for AI coding agents",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "tahayigitmelek",
+    "url": "https://github.com/tahayigitmelek"
+  },
+  "homepage": "https://github.com/tahayigitmelek/nodus",
+  "license": "MIT"
+}

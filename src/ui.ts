@@ -1,0 +1,556 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import {
+  card,
+  emptyState,
+  esc,
+  headerBar,
+  icon,
+  liveBadge,
+  pixelCss,
+  progressBar,
+  sectionHead,
+  stat,
+  tag,
+  type Tone,
+} from "pixelkit";
+import { decideAdr, listAdrs } from "./adr.js";
+import { NODUS_ACCENT, NODUS_MARK } from "./brand.js";
+import { buildBrief } from "./brief.js";
+import { readIfExists, writeAtomic } from "./fsutil.js";
+import { listSessions } from "./sessions.js";
+import { NodusStore } from "./store.js";
+import { runSync } from "./sync.js";
+import type { Task, TaskStatus } from "./types.js";
+
+interface UiStateFile {
+  pid: number;
+  port: number;
+  token: string;
+  url: string;
+  started: string;
+}
+
+const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+
+function isPidAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code !== "ESRCH";
+  }
+}
+
+export function readRunningUi(store: NodusStore): UiStateFile | undefined {
+  const raw = readIfExists(store.p(".runtime/ui.json"));
+  if (!raw) return undefined;
+  try {
+    const parsed = JSON.parse(raw) as UiStateFile;
+    if (isPidAlive(parsed.pid)) return parsed;
+  } catch {
+    // ignore corrupt ui.json
+  }
+  return undefined;
+}
+
+export function openBrowser(url: string): void {
+  const cmd = process.platform === "darwin" ? "open" : process.platform === "win32" ? "cmd" : "xdg-open";
+  const args = process.platform === "win32" ? ["/c", "start", "", url] : [url];
+  try {
+    const child = spawn(cmd, args, { detached: true, stdio: "ignore" });
+    child.unref();
+  } catch {
+    // non-fatal
+  }
+}
+
+const TONE: Record<string, Tone> = {
+  in_progress: "active",
+  active: "active",
+  proposed: "active",
+  open: "active",
+  todo: "idle",
+  backlog: "idle",
+  planned: "idle",
+  review: "active",
+  done: "done",
+  completed: "done",
+  accepted: "done",
+  closed: "done",
+  resolved: "done",
+  blocked: "error",
+  rejected: "error",
+  superseded: "idle",
+  deprecated: "idle",
+  cancelled: "idle",
+  "auto-closed": "idle",
+};
+
+function collectNodusFiles(nodusDir: string): string[] {
+  const out: string[] = [];
+  const walk = (dir: string) => {
+    if (!fs.existsSync(dir)) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === ".runtime") continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.name.endsWith(".md") || entry.name.endsWith(".yaml")) {
+        out.push(path.relative(nodusDir, full).replace(/\\/g, "/"));
+      }
+    }
+  };
+  walk(nodusDir);
+  return out.sort();
+}
+
+const EXTRA_CSS = `
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.tab { padding: 5px 10px; border: 1px solid var(--line); border-radius: 2px; background: var(--surface); color: var(--dim); cursor: pointer; font: 12px var(--mono); }
+.tab:hover { color: var(--text); border-color: var(--text); }
+.tab.active { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+.search-bar { display: flex; gap: 8px; align-items: center; }
+.col { padding: 10px; }
+.col h3 { display: flex; align-items: center; justify-content: space-between; font-size: 12px; margin-bottom: 8px; }
+.col ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 440px; overflow-y: auto; }
+.task { padding: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 2px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.task.active { border-color: var(--accent); }
+.task.error { border-color: var(--err); }
+.adr-form { margin-top: 12px; padding: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 2px; display: grid; gap: 8px; }
+.adr-form .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.file-grid { display: grid; grid-template-columns: 240px 1fr; gap: 12px; }
+@media (max-width: 720px) { .file-grid { grid-template-columns: 1fr; } }
+.file-list { display: flex; flex-direction: column; gap: 4px; }
+.file-btn { text-align: left; padding: 6px 8px; background: var(--surface); border: 1px solid var(--line); color: var(--dim); font: 12px var(--mono); cursor: pointer; border-radius: 2px; }
+.file-btn.active, .file-btn:hover { color: var(--text); border-color: var(--accent); }
+.flash { padding: 8px 12px; margin-top: 12px; border: 1px solid var(--accent); background: var(--surface); border-radius: 2px; }
+.flash.err { border-color: var(--err); color: var(--err); }
+`;
+
+export function renderUiHtml(
+  store: NodusStore,
+  token: string,
+  actionNonces: Map<string, string>,
+  opts: { activeTab?: string; flash?: { msg: string; err?: boolean }; selectedFile?: string } = {},
+): string {
+  const tasks = store.listTasks();
+  const backlog = store.listBacklog();
+  const milestones = store.listMilestones();
+  const adrs = listAdrs(store);
+  const sessions = [...listSessions(store)].reverse();
+  const blockers = store.listBlockers();
+  const debt = store.listDebt();
+  const sync = runSync(store, { readOnly: true });
+  const briefText = buildBrief(store);
+  const auditMd = readIfExists(store.p("reports/ARCHITECTURE_AUDIT.md")) ?? "_No audit run yet._";
+  const files = collectNodusFiles(store.nodusDir);
+  const activeTab = opts.activeTab ?? "overview";
+
+  const readyCount = tasks.filter((t) => store.isTaskReady(t, tasks)).length;
+  const inProgCount = tasks.filter((t) => t.status === "in_progress").length;
+  const openBlockers = blockers.filter((b) => b.status === "open");
+  const proposedAdrs = adrs.filter((a) => a.frontmatter.status === "proposed");
+
+  const statsHtml = `<div class="grid stats">
+    ${stat({ label: "Ready Tasks", value: readyCount, icon: "task", tone: readyCount > 0 ? "active" : "idle" })}
+    ${stat({ label: "In Progress", value: inProgCount, icon: "activity", tone: inProgCount > 0 ? "active" : "idle" })}
+    ${stat({ label: "Open Blockers", value: openBlockers.length, icon: "alert", tone: openBlockers.length > 0 ? "error" : "idle" })}
+    ${stat({ label: "Proposed ADRs", value: proposedAdrs.length, icon: "adr", tone: proposedAdrs.length > 0 ? "active" : "idle" })}
+    ${stat({ label: "Sessions", value: sessions.length, icon: "session" })}
+  </div>`;
+
+  // Roadmap panel
+  const roadmapHtml = milestones.length
+    ? `<div class="grid">${milestones
+        .map((m) => {
+          const mTasks = tasks.filter((t) => t.milestone === m.id && t.status !== "cancelled");
+          const done = mTasks.filter((t) => t.status === "done").length;
+          return card({
+            title: `${m.id} · ${m.title}`,
+            tags: tag(m.status, TONE[m.status] ?? "idle"),
+            meta: m.target_date ? `target ${m.target_date}` : undefined,
+            open: m.status === "active",
+            body: `${progressBar(done, mTasks.length)}${m.body ? `<p>${esc(m.body)}</p>` : ""}`,
+          });
+        })
+        .join("")}</div>`
+    : emptyState("No milestones yet", "Add one with nodus_milestone_add");
+
+  // Tasks board
+  const cols: TaskStatus[] = ["todo", "in_progress", "blocked", "done"];
+  const taskCol = (status: TaskStatus) => {
+    const items = tasks.filter((t) => t.status === status);
+    const listHtml = items.length
+      ? items
+          .map((t: Task) => {
+            const waits = store.unmetDependencies(t, tasks);
+            const meta = [t.priority, t.owner ? `@${t.owner}` : "", waits.length ? `waits on ${waits.join(",")}` : ""]
+              .filter(Boolean)
+              .join(" · ");
+            return `<li class="task ${TONE[status] ?? "idle"}" data-search="${esc((t.id + " " + t.title + " " + (t.owner ?? "")).toLowerCase())}">
+              <b>${esc(t.title)}</b>
+              <span class="dim">${esc(t.id)}${meta ? " · " + esc(meta) : ""}</span>
+            </li>`;
+          })
+          .join("")
+      : `<li class="dim">—</li>`;
+    return `<div class="col"><h3>${tag(status, TONE[status] ?? "idle")}<span class="count">${items.length}</span></h3><ul>${listHtml}</ul></div>`;
+  };
+  const tasksHtml = `<div class="grid board">${cols.map(taskCol).join("")}</div>
+    ${backlog.length ? `<section>${sectionHead("backlog", "Backlog", "summary", backlog.length)}<div class="grid">${backlog.map((b) => card({ title: `${b.id} · ${b.title}`, tags: tag(b.priority), body: b.body ? `<p>${esc(b.body)}</p>` : "<p class='dim'>No notes.</p>" })).join("")}</div></section>` : ""}`;
+
+  // ADRs panel with per-action nonce
+  const adrsHtml = adrs.length
+    ? `<div class="grid">${adrs
+        .map((a) => {
+          const fm = a.frontmatter;
+          let approveForm = "";
+          if (fm.status === "proposed") {
+            const nonce = crypto.randomBytes(16).toString("hex");
+            actionNonces.set(fm.id, nonce);
+            approveForm = `<form class="adr-form" method="POST" action="/api/adr/decide?token=${encodeURIComponent(token)}">
+              <input type="hidden" name="id" value="${esc(fm.id)}"/>
+              <input type="hidden" name="nonce" value="${esc(nonce)}"/>
+              <div class="dim">Human Decision Gate (type <code>${esc(fm.id)}</code> to confirm):</div>
+              <div class="row">
+                <input name="approver" placeholder="Your name" required style="width:160px"/>
+                <input name="confirm_id" placeholder="Type ${esc(fm.id)}" required style="width:140px"/>
+                <input name="note" placeholder="Optional note" style="flex:1;min-width:160px"/>
+              </div>
+              <div class="row">
+                <button class="btn primary" type="submit" name="decision" value="accepted">${icon("check", 12)} Approve</button>
+                <button class="btn danger" type="submit" name="decision" value="rejected">${icon("close", 12)} Reject</button>
+              </div>
+            </form>`;
+          }
+          return card({
+            title: `${fm.id}: ${fm.title}`,
+            tags: tag(fm.status, TONE[fm.status] ?? "idle"),
+            meta: fm.date,
+            open: fm.status === "proposed",
+            attrs: `data-search="${esc((fm.id + " " + fm.title + " " + fm.status).toLowerCase())}"`,
+            body: `<pre>${esc(a.body)}</pre>${approveForm}`,
+          });
+        })
+        .join("")}</div>`
+    : emptyState("No ADRs yet", "Propose one with nodus_adr_propose");
+
+  // Sessions panel
+  const sessionsHtml = sessions.length
+    ? `<div class="grid">${sessions
+        .map((s) =>
+          card({
+            title: `${s.agent} — ${s.goal || s.filename}`,
+            tags: tag(s.status, TONE[s.status] ?? "idle"),
+            meta: s.started.slice(0, 16).replace("T", " "),
+            body: `<p>${esc(s.summary ?? "In progress.")}</p>
+              ${s.files.length ? `<h4>Modified Files (${s.files.length})</h4><pre>${esc(s.files.join("\n"))}</pre>` : ""}
+              ${s.commits.length ? `<h4>Commits</h4><pre>${esc(s.commits.join("\n"))}</pre>` : ""}`,
+          }),
+        )
+        .join("")}</div>`
+    : emptyState("No sessions recorded yet");
+
+  // Blockers & Debt panel
+  const blockersHtml = `<div class="grid two">
+    <div>${sectionHead("blockers", "Blockers", "alert", blockers.length)}${
+      blockers.length
+        ? blockers.map((b) => card({ title: `${b.id} · ${b.title}`, tags: tag(b.status, TONE[b.status] ?? "idle"), body: `<p>${esc(b.body || "No details.")}</p>` })).join("")
+        : emptyState("No blockers")
+    }</div>
+    <div>${sectionHead("debt", "Technical Debt", "debt", debt.length)}${
+      debt.length
+        ? debt.map((d) => card({ title: `${d.id} · ${d.title}`, tags: tag(d.status, TONE[d.status] ?? "idle"), body: `<p>${esc(d.body || "No details.")}</p>` })).join("")
+        : emptyState("No tech debt items")
+    }</div>
+  </div>`;
+
+  // Audit panel
+  const auditHtml = `<div class="panel">
+    <h4>Sync Status: ${sync.ok ? tag("OK", "done") : tag("ISSUES", "error")}</h4>
+    ${sync.errors.length ? `<pre class="err-text">${esc(sync.errors.join("\n"))}</pre>` : ""}
+    ${sync.warnings.length ? `<pre>${esc(sync.warnings.join("\n"))}</pre>` : ""}
+    <h4>ARCHITECTURE_AUDIT.md</h4>
+    <pre>${esc(auditMd)}</pre>
+  </div>`;
+
+  // Raw files browser
+  const selectedFile = opts.selectedFile && files.includes(opts.selectedFile) ? opts.selectedFile : files[0];
+  const fileContent = selectedFile ? readIfExists(store.p(selectedFile)) ?? "" : "";
+  const filesHtml = files.length
+    ? `<div class="file-grid">
+        <div class="file-list">${files
+          .map(
+            (f) =>
+              `<a class="file-btn${f === selectedFile ? " active" : ""}" href="/?token=${encodeURIComponent(token)}&tab=files&file=${encodeURIComponent(f)}">${esc(f)}</a>`,
+          )
+          .join("")}</div>
+        <div class="panel"><div class="dim">${esc(selectedFile)}</div><pre>${esc(fileContent)}</pre></div>
+      </div>`
+    : emptyState("No files in .nodus");
+
+  const tabs: Array<[string, string]> = [
+    ["overview", "Overview"],
+    ["roadmap", "Roadmap"],
+    ["tasks", "Tasks"],
+    ["adrs", `ADRs (${proposedAdrs.length} pending)`],
+    ["sessions", "Sessions"],
+    ["blockers", "Blockers & Debt"],
+    ["audit", "Audit"],
+    ["files", "Files"],
+  ];
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>nodus — ${esc(path.basename(store.root))}</title>
+<style>${pixelCss(NODUS_ACCENT)}${EXTRA_CSS}</style>
+</head>
+<body>
+${headerBar({
+  brand: "NODUS",
+  mark: NODUS_MARK,
+  project: path.basename(store.root),
+  right: `<div class="search-bar"><input id="filter" placeholder="/ to filter" style="width:160px"/>${liveBadge(true)}</div>`,
+})}
+<div class="wrap">
+  ${opts.flash ? `<div class="flash${opts.flash.err ? " err" : ""}">${esc(opts.flash.msg)}</div>` : ""}
+  ${statsHtml}
+  <div class="tabs">${tabs
+    .map(
+      ([id, label]) =>
+        `<button class="tab${id === activeTab ? " active" : ""}" data-tab="${id}">${esc(label)}</button>`,
+    )
+    .join("")}</div>
+
+  <div class="tab-panel${activeTab === "overview" ? " active" : ""}" data-panel="overview">
+    <section>${sectionHead("brief", "Project Brief", "summary")}<div class="summary">${esc(briefText)}</div></section>
+  </div>
+  <div class="tab-panel${activeTab === "roadmap" ? " active" : ""}" data-panel="roadmap"><section>${roadmapHtml}</section></div>
+  <div class="tab-panel${activeTab === "tasks" ? " active" : ""}" data-panel="tasks"><section>${tasksHtml}</section></div>
+  <div class="tab-panel${activeTab === "adrs" ? " active" : ""}" data-panel="adrs"><section>${adrsHtml}</section></div>
+  <div class="tab-panel${activeTab === "sessions" ? " active" : ""}" data-panel="sessions"><section>${sessionsHtml}</section></div>
+  <div class="tab-panel${activeTab === "blockers" ? " active" : ""}" data-panel="blockers"><section>${blockersHtml}</section></div>
+  <div class="tab-panel${activeTab === "audit" ? " active" : ""}" data-panel="audit"><section>${auditHtml}</section></div>
+  <div class="tab-panel${activeTab === "files" ? " active" : ""}" data-panel="files"><section>${filesHtml}</section></div>
+</div>
+<script>
+(() => {
+  const tabs = document.querySelectorAll('.tab');
+  const panels = document.querySelectorAll('.tab-panel');
+  const activate = (id) => {
+    tabs.forEach(t => t.classList.toggle('active', t.dataset.tab === id));
+    panels.forEach(p => p.classList.toggle('active', p.dataset.panel === id));
+  };
+  tabs.forEach(t => t.addEventListener('click', () => activate(t.dataset.tab)));
+
+  const filter = document.getElementById('filter');
+  document.addEventListener('keydown', (e) => {
+    if (e.key === '/' && document.activeElement !== filter && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
+      e.preventDefault();
+      filter?.focus();
+    }
+  });
+  filter?.addEventListener('input', () => {
+    const q = filter.value.trim().toLowerCase();
+    document.querySelectorAll('[data-search]').forEach(el => {
+      el.style.display = !q || el.dataset.search.includes(q) ? '' : 'none';
+    });
+  });
+
+  const es = new EventSource('/events?token=' + encodeURIComponent(${JSON.stringify(token)}));
+  const badge = document.getElementById('live-badge');
+  es.addEventListener('change', () => location.reload());
+  es.onerror = () => {
+    badge?.classList.remove('live');
+    if (badge) badge.querySelector('span:last-child').textContent = 'RECONNECTING';
+  };
+  es.onopen = () => {
+    badge?.classList.add('live');
+    if (badge) badge.querySelector('span:last-child').textContent = 'LIVE';
+  };
+})();
+</script>
+</body>
+</html>`;
+}
+
+export async function startUiServer(
+  store: NodusStore,
+  opts: { port?: number; open?: boolean; idleTimeoutMs?: number } = {},
+): Promise<{ url: string; port: number; token: string; reused: boolean; close: () => void }> {
+  store.ensureExists();
+  const existing = readRunningUi(store);
+  if (existing) {
+    if (opts.open) openBrowser(existing.url);
+    return { ...existing, reused: true, close: () => {} };
+  }
+
+  const token = crypto.randomBytes(18).toString("hex");
+  const actionNonces = new Map<string, string>();
+  const sseClients = new Set<http.ServerResponse>();
+  let idleTimer: NodeJS.Timeout | undefined;
+  const idleMs = opts.idleTimeoutMs ?? IDLE_TIMEOUT_MS;
+
+  const resetIdle = () => {
+    if (idleTimer) clearTimeout(idleTimer);
+    if (idleMs > 0) {
+      idleTimer = setTimeout(() => {
+        server.close();
+      }, idleMs);
+      idleTimer.unref();
+    }
+  };
+
+  const server = http.createServer((req, res) => {
+    resetIdle();
+    const u = new URL(req.url ?? "/", "http://127.0.0.1");
+    const reqToken = u.searchParams.get("token") ?? req.headers.authorization?.replace(/^Bearer\s+/i, "");
+    if (reqToken !== token) {
+      res.writeHead(401, { "Content-Type": "text/plain" });
+      res.end("Unauthorized: invalid token");
+      return;
+    }
+
+    if (req.method === "GET" && u.pathname === "/events") {
+      res.writeHead(200, {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+      });
+      res.write(": connected\n\n");
+      sseClients.add(res);
+      req.on("close", () => sseClients.delete(res));
+      return;
+    }
+
+    if (req.method === "POST" && u.pathname === "/api/adr/decide") {
+      const chunks: Buffer[] = [];
+      req.on("data", (c) => chunks.push(c));
+      req.on("end", () => {
+        const rawBody = Buffer.concat(chunks).toString("utf8");
+        const ct = req.headers["content-type"] ?? "";
+        const params = ct.includes("application/json")
+          ? (JSON.parse(rawBody) as Record<string, string>)
+          : Object.fromEntries(new URLSearchParams(rawBody).entries());
+
+        const id = params.id ?? "";
+        const nonce = params.nonce ?? "";
+        const confirmId = params.confirm_id ?? "";
+        const decision = params.decision as "accepted" | "rejected";
+        const approver = (params.approver ?? "").trim();
+        const note = params.note;
+
+        const expectedNonce = actionNonces.get(id);
+        if (!expectedNonce || nonce !== expectedNonce) {
+          res.writeHead(403, { "Content-Type": "text/plain" });
+          res.end("Forbidden: invalid or expired confirmation nonce");
+          return;
+        }
+        if (confirmId !== id) {
+          const html = renderUiHtml(store, token, actionNonces, {
+            activeTab: "adrs",
+            flash: { msg: `Confirmation mismatch: type "${id}" exactly to ${decision}.`, err: true },
+          });
+          res.writeHead(400, { "Content-Type": "text/html; charset=utf-8" });
+          res.end(html);
+          return;
+        }
+        if (!approver || (decision !== "accepted" && decision !== "rejected")) {
+          res.writeHead(400, { "Content-Type": "text/plain" });
+          res.end("Bad Request: approver and valid decision required");
+          return;
+        }
+
+        try {
+          actionNonces.delete(id);
+          decideAdr(store, { id, decision, approver, channel: "ui", note });
+          res.writeHead(303, { Location: `/?token=${encodeURIComponent(token)}&tab=adrs` });
+          res.end();
+        } catch (err) {
+          const html = renderUiHtml(store, token, actionNonces, {
+            activeTab: "adrs",
+            flash: { msg: (err as Error).message, err: true },
+          });
+          res.writeHead(409, { "Content-Type": "text/html; charset=utf-8" });
+          res.end(html);
+        }
+      });
+      return;
+    }
+
+    if (req.method === "GET" && u.pathname === "/") {
+      const tab = u.searchParams.get("tab") ?? "overview";
+      const file = u.searchParams.get("file") ?? undefined;
+      const html = renderUiHtml(store, token, actionNonces, { activeTab: tab, selectedFile: file });
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      res.end(html);
+      return;
+    }
+
+    res.writeHead(404, { "Content-Type": "text/plain" });
+    res.end("Not Found");
+  });
+
+  // Watch .nodus/ for live SSE updates
+  let watcher: fs.FSWatcher | undefined;
+  let debounce: NodeJS.Timeout | undefined;
+  try {
+    watcher = fs.watch(store.nodusDir, { recursive: true }, (_ev, filename) => {
+      if (!filename || filename.includes(".runtime")) return;
+      if (debounce) clearTimeout(debounce);
+      debounce = setTimeout(() => {
+        for (const client of sseClients) {
+          client.write(`event: change\ndata: ${JSON.stringify({ file: filename })}\n\n`);
+        }
+      }, 150);
+    });
+  } catch {
+    // recursive watch may not be supported on some Linux setups; non-fatal
+  }
+
+  const desiredPort = opts.port ?? store.config().ui.port ?? 0;
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(desiredPort, "127.0.0.1", () => resolve());
+  });
+
+  const addr = server.address();
+  const port = typeof addr === "object" && addr ? addr.port : desiredPort;
+  const url = `http://127.0.0.1:${port}/?token=${token}`;
+
+  const state: UiStateFile = { pid: process.pid, port, token, url, started: new Date().toISOString() };
+  writeAtomic(store.p(".runtime/ui.json"), JSON.stringify(state, null, 2));
+  resetIdle();
+
+  server.on("close", () => {
+    watcher?.close();
+    if (idleTimer) clearTimeout(idleTimer);
+    try {
+      const cur = readIfExists(store.p(".runtime/ui.json"));
+      if (cur && JSON.parse(cur).pid === process.pid) {
+        fs.rmSync(store.p(".runtime/ui.json"), { force: true });
+      }
+    } catch {
+      // ignore
+    }
+  });
+
+  if (opts.open) openBrowser(url);
+
+  return {
+    url,
+    port,
+    token,
+    reused: false,
+    close: () => server.close(),
+  };
+}
