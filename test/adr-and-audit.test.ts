@@ -2,11 +2,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { decideAdr, getAdr, proposeAdr } from "../src/adr.js";
-import { runRulesAudit, updateArchitectureSection } from "../src/audit.js";
-import { checkPreToolUse } from "../src/hooks.js";
-import { NodusStore } from "../src/store.js";
-import { runSync } from "../src/sync.js";
+import { decideAdr, getAdr, proposeAdr } from "../src/domain/adr.js";
+import { runRulesAudit, updateArchitectureSection } from "../src/domain/audit.js";
+import { checkPreToolUse } from "../src/interfaces/hooks.js";
+import { NodusStore } from "../src/core/store.js";
+import { runSync } from "../src/domain/sync.js";
 
 const tmpDirs: string[] = [];
 function makeTmp(): string {

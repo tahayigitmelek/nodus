@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { listAdrs, readApprovalLedger } from "./adr.js";
-import { readIfExists, sha256, writeAtomic } from "./fsutil.js";
-import { parseBlocksFile, parseFrontmatter, replaceGeneratedSection } from "./markdown.js";
+import { readIfExists, sha256, writeAtomic } from "../core/fsutil.js";
+import { parseBlocksFile, parseFrontmatter, replaceGeneratedSection } from "../core/markdown.js";
 import { autoCloseStaleSessions } from "./sessions.js";
-import { NodusStore, renderTasksFile } from "./store.js";
-import type { SyncReport } from "./types.js";
+import { NodusStore, renderTasksFile } from "../core/store.js";
+import type { SyncReport } from "../core/types.js";
 
 function findCycles(edges: Map<string, string[]>): string[][] {
   const visited = new Set<string>();

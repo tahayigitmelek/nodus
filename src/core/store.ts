@@ -352,6 +352,7 @@ export class NodusStore {
       depends_on?: string[];
       adrs?: string[];
       body?: string;
+      prefix?: "T" | "U";
     },
   ): Task {
     this.ensureExists();
@@ -359,7 +360,7 @@ export class NodusStore {
       const file = this.p("planning/TASKS.md");
       const raw = readIfExists(file) ?? "# Tasks\n\n# Done\n";
       const parsed = parseBlocksFile(raw);
-      const id = nextId(this.nodusDir, "T");
+      const id = nextId(this.nodusDir, input.prefix ?? "T");
       const today = todayIso();
       const task: Task = {
         id,

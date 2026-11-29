@@ -1,9 +1,9 @@
 import { listAdrs } from "./adr.js";
-import { readIfExists } from "./fsutil.js";
+import { readIfExists } from "../core/fsutil.js";
 import { listSessions } from "./sessions.js";
-import { NodusStore } from "./store.js";
+import { NodusStore } from "../core/store.js";
 import { runSync } from "./sync.js";
-import type { Priority } from "./types.js";
+import type { Priority } from "../core/types.js";
 
 const PRIORITY_RANK: Record<Priority, number> = {
   critical: 0,

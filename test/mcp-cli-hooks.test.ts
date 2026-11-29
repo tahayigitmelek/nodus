@@ -5,11 +5,11 @@ import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, describe, expect, it } from "vitest";
-import { runHook } from "../src/hooks.js";
-import { hooksConfig } from "../src/hooksconfig.js";
-import { createNodusMcpServer } from "../src/mcp.js";
-import { appendSnippet } from "../src/snippet.js";
-import { NodusStore } from "../src/store.js";
+import { runHook } from "../src/interfaces/hooks.js";
+import { hooksConfig } from "../src/interfaces/hooksconfig.js";
+import { createNodusMcpServer } from "../src/interfaces/mcp.js";
+import { appendSnippet } from "../src/interfaces/snippet.js";
+import { NodusStore } from "../src/core/store.js";
 
 const tmpDirs: string[] = [];
 function makeTmp(): string {

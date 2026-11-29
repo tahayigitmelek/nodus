@@ -2,9 +2,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { applyScanToInit, scanProject } from "../src/scan.js";
-import { autoCloseStaleSessions, listSessions, startSession } from "../src/sessions.js";
-import { NodusStore } from "../src/store.js";
+import { applyScanToInit, scanProject } from "../src/domain/scan.js";
+import { autoCloseStaleSessions, listSessions, startSession } from "../src/domain/sessions.js";
+import { NodusStore } from "../src/core/store.js";
 
 const tmpDirs: string[] = [];
 function makeTmp(): string {

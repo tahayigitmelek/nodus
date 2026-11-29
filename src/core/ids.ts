@@ -2,10 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { readIfExists, writeAtomic } from "./fsutil.js";
 
-export type IdPrefix = "T" | "M" | "R" | "ADR" | "B" | "D";
+export type IdPrefix = "T" | "U" | "M" | "R" | "ADR" | "B" | "D";
 
 const PAD_WIDTH: Record<IdPrefix, number> = {
   T: 3,
+  U: 3,
   M: 2,
   R: 3,
   ADR: 4,
@@ -50,7 +51,7 @@ export function nextId(nodusDir: string, prefix: IdPrefix): string {
 }
 
 export function prefixOf(id: string): IdPrefix | undefined {
-  const m = /^(T|M|R|ADR|B|D)-\d+$/.exec(id.trim());
+  const m = /^(T|U|M|R|ADR|B|D)-\d+$/.exec(id.trim());
   return m ? (m[1] as IdPrefix) : undefined;
 }
 

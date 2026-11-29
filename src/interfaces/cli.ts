@@ -1,16 +1,16 @@
 import fs from "node:fs";
 import readline from "node:readline/promises";
-import { decideAdr } from "./adr.js";
-import { runRulesAudit } from "./audit.js";
-import { buildBrief } from "./brief.js";
+import { decideAdr } from "../domain/adr.js";
+import { runRulesAudit } from "../domain/audit.js";
+import { buildBrief } from "../domain/brief.js";
 import { runHook, type HookFormat } from "./hooks.js";
 import { hooksConfig, hooksConfigHint, type HooksHost } from "./hooksconfig.js";
-import { renumberId } from "./ids.js";
+import { renumberId } from "../core/ids.js";
 import { runMcpServer } from "./mcp.js";
-import { applyScanToInit, scanProject } from "./scan.js";
+import { applyScanToInit, scanProject } from "../domain/scan.js";
 import { appendSnippet, instructionFiles, SNIPPET } from "./snippet.js";
-import { NodusStore } from "./store.js";
-import { runSync } from "./sync.js";
+import { NodusStore } from "../core/store.js";
+import { runSync } from "../domain/sync.js";
 import { startUiServer } from "./ui.js";
 
 function parseArgs(argv: string[]): { positionals: string[]; flags: Record<string, string | boolean> } {

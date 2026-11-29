@@ -1,14 +1,14 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { commentAdr, getAdr, listAdrs, proposeAdr } from "./adr.js";
-import { getAuditContext, recordAuditReport, runRulesAudit, updateArchitectureSection } from "./audit.js";
-import { buildBrief } from "./brief.js";
-import { resolveAgent } from "./identity.js";
-import { applyScanToInit, scanProject } from "./scan.js";
-import { endSession, listSessions, startSession } from "./sessions.js";
-import { NodusStore } from "./store.js";
-import { runSync } from "./sync.js";
+import { commentAdr, getAdr, listAdrs, proposeAdr } from "../domain/adr.js";
+import { getAuditContext, recordAuditReport, runRulesAudit, updateArchitectureSection } from "../domain/audit.js";
+import { buildBrief } from "../domain/brief.js";
+import { resolveAgent } from "../core/identity.js";
+import { applyScanToInit, scanProject } from "../domain/scan.js";
+import { endSession, listSessions, startSession } from "../domain/sessions.js";
+import { NodusStore } from "../core/store.js";
+import { runSync } from "../domain/sync.js";
 import { ensureUiServerDaemon } from "./ui.js";
 
 declare const __NODUS_VERSION__: string | undefined;

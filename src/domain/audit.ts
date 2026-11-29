@@ -2,11 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import YAML from "yaml";
 import { extractNodusRulesBlock, getAdr, listAdrs } from "./adr.js";
-import { nowIso, readIfExists, writeAtomic } from "./fsutil.js";
-import { gitChangedFiles, gitHead, isGitRepo } from "./git.js";
-import { replaceGeneratedSection, upsertMarkdownSection } from "./markdown.js";
-import type { NodusStore } from "./store.js";
-import type { AuditFinding } from "./types.js";
+import { nowIso, readIfExists, writeAtomic } from "../core/fsutil.js";
+import { gitChangedFiles, gitHead, isGitRepo } from "../core/git.js";
+import { replaceGeneratedSection, upsertMarkdownSection } from "../core/markdown.js";
+import type { NodusStore } from "../core/store.js";
+import type { AuditFinding } from "../core/types.js";
 
 export interface RulesConfig {
   layers: Record<string, string[]>;

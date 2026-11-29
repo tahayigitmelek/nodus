@@ -3,7 +3,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { type Bitmap, ICONS, wordmark } from "pixelkit";
-import { NODUS_ACCENT, NODUS_MARK } from "../src/brand.js";
+import { NODUS_ACCENT, NODUS_MARK } from "../src/core/brand.js";
 
 const C = {
   bg: "#111318",

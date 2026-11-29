@@ -9,7 +9,7 @@ if (plugin.version !== version) {
 }
 
 await build({
-  entryPoints: ["src/cli.ts"],
+  entryPoints: ["src/interfaces/cli.ts"],
   bundle: true,
   platform: "node",
   target: "node18",

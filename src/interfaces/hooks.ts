@@ -1,8 +1,8 @@
-import { buildBrief } from "./brief.js";
-import { gitChangedFiles, isGitRepo } from "./git.js";
-import { resolveAgent } from "./identity.js";
-import { endSession, listSessions, startSession } from "./sessions.js";
-import { NodusStore } from "./store.js";
+import { buildBrief } from "../domain/brief.js";
+import { gitChangedFiles, isGitRepo } from "../core/git.js";
+import { resolveAgent } from "../core/identity.js";
+import { endSession, listSessions, startSession } from "../domain/sessions.js";
+import { NodusStore } from "../core/store.js";
 
 export type HookFormat = "claude" | "codex" | "antigravity" | "gemini";
 

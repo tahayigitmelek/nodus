@@ -14,7 +14,7 @@ Every agent session starts from scratch unless the project carries its own struc
 |---|---|
 | **Persistent Memory** | Tracks `PROJECT.md`, `REQUIREMENTS.md`, `ROADMAP.md`, `TASKS.md`, `BACKLOG.md`, `BLOCKERS.md`, `TECHNICAL_DEBT.md`, and `sessions/` in human-editable Markdown. |
 | **Surgical Edits** | Rewrites only bullet metadata and `<!-- nodus:begin/end -->` blocks inside a cross-process mutex. Free-form human notes are preserved byte-for-byte. |
-| **Human-Only ADR Gates** | Agents can propose and comment on ADRs, but **only humans** can accept or reject them via interactive TTY CLI or nonce-confirmed Web UI. |
+| **Human-Only ADR Gates** | Agents can propose and comment on ADRs, but **only humans** can accept or reject them via interactive TTY CLI or nonce-gated Web UI (with auto-filled ADR IDs, plus UI ADR & `U-xxx` manual task creation). |
 | **Architecture Drift Audit** | Deterministic import-graph layer rules (`nodus-rules`) for JS/TS (`tsconfig.json` paths) and Python, paired with agent-assisted semantic audits. |
 | **Token-Bounded Brief** | `nodus_brief` compiles active milestone, ready tasks, blockers, pending ADRs, and last session summary within a configurable token budget. |
 | **Existing Repo Scan** | `nodus_init` / `nodus_scan` inspects `package.json`, `pyproject.toml`, `tsconfig.json`, and directory layout to pre-populate `PROJECT.md`. |
@@ -40,7 +40,7 @@ node dist/nodusctl.mjs ui --open
 
 ## Architecture & Human ADR Gate
 
-Agents never get a tool to accept or reject an ADR. Any status transition out of `proposed` is enforced across four boundaries (no MCP tool, interactive TTY CLI gate, UI nonce + typed ID gate, and `PreToolUse` hooks):
+Agents never get a tool to accept or reject an ADR. Any status transition out of `proposed` is enforced across four boundaries (no MCP tool, interactive TTY CLI gate, UI nonce-gated approval form with auto-filled ADR ID, and `PreToolUse` hooks):
 
 ![nodus architecture](assets/architecture.svg)
 
@@ -131,7 +131,7 @@ node dist/nodusctl.mjs snippet --write
 ├── ARCHITECTURE.md              # prose architecture + nodus-rules block
 ├── planning/
 │   ├── ROADMAP.md               # M-xx milestones + generated table
-│   ├── TASKS.md                 # T-xxx tasks (active + # Done)
+│   ├── TASKS.md                 # T-xxx (agent) & U-xxx (manual/UI) tasks + # Done
 │   └── BACKLOG.md               # unscheduled backlog items
 ├── progress/
 │   ├── PROGRESS.md              # generated summary + notes
@@ -146,6 +146,15 @@ node dist/nodusctl.mjs snippet --write
 │   └── ARCHITECTURE_AUDIT.md    # rules + semantic audit output
 └── sessions/
     └── SESSION-<stamp>-<agent>.md
+```
+
+### Source Layout (`src/`)
+
+```text
+src/
+├── core/        # NodusStore, types, IDs (T/U/M/R/ADR/B/D), Markdown parser, config, git
+├── domain/      # ADR lifecycle, architecture rules audit, brief, repo scan, sessions, sync
+└── interfaces/  # CLI (nodusctl), MCP server, local Web UI, hooks, AGENTS.md snippet
 ```
 
 ---

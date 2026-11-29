@@ -2,11 +2,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { getAdr, proposeAdr } from "../src/adr.js";
-import { buildBrief } from "../src/brief.js";
-import { endSession, startSession } from "../src/sessions.js";
-import { NodusStore } from "../src/store.js";
-import { startUiServer } from "../src/ui.js";
+import { getAdr, proposeAdr } from "../src/domain/adr.js";
+import { buildBrief } from "../src/domain/brief.js";
+import { endSession, startSession } from "../src/domain/sessions.js";
+import { NodusStore } from "../src/core/store.js";
+import { startUiServer } from "../src/interfaces/ui.js";
 
 const tmpDirs: string[] = [];
 function makeTmp(): string {
@@ -98,6 +98,88 @@ describe("Sessions, brief budget & UI ADR gate", () => {
       });
       expect(good.status).toBe(303);
       expect(getAdr(store, adr.frontmatter.id)?.frontmatter.status).toBe("accepted");
+    } finally {
+      ui.close();
+    }
+  });
+
+  it("supports proposing ADRs, adding U-xxx manual tasks, auto-filling confirm_id, and rendering folder tree in UI", async () => {
+    const root = makeTmp();
+    const store = new NodusStore(root);
+    store.init();
+    store.addTask("claude", { title: "Agent task", priority: "medium" });
+
+    const ui = await startUiServer(store, { port: 0, idleTimeoutMs: 0 });
+    try {
+      const baseUrl = `http://127.0.0.1:${ui.port}`;
+      const pageRes = await fetch(`${baseUrl}/?tab=files`);
+      expect(pageRes.status).toBe(200);
+      const html = await pageRes.text();
+
+      // Folder tree groups files by directory
+      expect(html).toContain('class="folder-group"');
+      expect(html).toContain("planning/");
+      expect(html).toContain("decisions/");
+
+      // Extract form_nonce values for task/add and adr/propose
+      const formNonces = [...html.matchAll(/name="form_nonce" value="([a-f0-9]+)"/g)].map((m) => m[1]);
+      expect(formNonces.length).toBe(2);
+      const [taskNonce, adrNonce] = formNonces;
+
+      // Add manual task via UI -> U-001 (distinct from T-001)
+      const taskRes = await fetch(`${baseUrl}/api/task/add`, {
+        method: "POST",
+        redirect: "manual",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          form_nonce: taskNonce,
+          title: "Manual UI task",
+          priority: "high",
+          status: "todo",
+          owner: "taha",
+          body: "Verify U-001 prefix",
+        }),
+      });
+      expect(taskRes.status).toBe(303);
+      const tasks = store.listTasks();
+      expect(tasks.some((t) => t.id === "T-001")).toBe(true);
+      expect(tasks.some((t) => t.id === "U-001" && t.title === "Manual UI task")).toBe(true);
+
+      // Propose ADR via UI
+      const adrRes = await fetch(`${baseUrl}/api/adr/propose`, {
+        method: "POST",
+        redirect: "manual",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          form_nonce: adrNonce,
+          title: "Use Redis Cache",
+          author: "taha",
+          context: "Need fast session lookup",
+          decision: "Use Redis for caching",
+        }),
+      });
+      expect(adrRes.status).toBe(303);
+      const adr = getAdr(store, "ADR-0001");
+      expect(adr?.frontmatter.title).toBe("Use Redis Cache");
+
+      // Approve ADR without manually typing confirm_id (auto-filled in hidden field)
+      const adrPage = await (await fetch(`${baseUrl}/?tab=adrs`)).text();
+      expect(adrPage).toContain('type="hidden" name="confirm_id" value="ADR-0001"');
+      const decideNonce = /name="nonce" value="([a-f0-9]+)"/.exec(adrPage)![1];
+
+      const decideRes = await fetch(`${baseUrl}/api/adr/decide`, {
+        method: "POST",
+        redirect: "manual",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          id: "ADR-0001",
+          nonce: decideNonce,
+          approver: "taha",
+          decision: "accepted",
+        }),
+      });
+      expect(decideRes.status).toBe(303);
+      expect(getAdr(store, "ADR-0001")?.frontmatter.status).toBe("accepted");
     } finally {
       ui.close();
     }

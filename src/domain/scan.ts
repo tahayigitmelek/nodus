@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { readIfExists } from "./fsutil.js";
-import { gitBranch, isGitRepo } from "./git.js";
-import { NodusStore } from "./store.js";
+import { readIfExists } from "../core/fsutil.js";
+import { gitBranch, isGitRepo } from "../core/git.js";
+import { NodusStore } from "../core/store.js";
 
 export interface ProjectScan {
   name: string;

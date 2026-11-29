@@ -1,10 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
-import { nowIso, readIfExists, writeAtomic } from "./fsutil.js";
-import { gitChangedFiles, gitCommitsBetween, gitHead, isGitRepo } from "./git.js";
-import { resolveSessionKey } from "./identity.js";
-import type { NodusStore } from "./store.js";
-import type { SessionRecord, SessionStatus } from "./types.js";
+import { nowIso, readIfExists, writeAtomic } from "../core/fsutil.js";
+import { gitChangedFiles, gitCommitsBetween, gitHead, isGitRepo } from "../core/git.js";
+import { resolveSessionKey } from "../core/identity.js";
+import type { NodusStore } from "../core/store.js";
+import type { SessionRecord, SessionStatus } from "../core/types.js";
 
 const ATTACH_WINDOW_MS = 10 * 60 * 1000;
 

@@ -1,10 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
-import { readIfExists, sha256, todayIso, writeAtomic } from "./fsutil.js";
-import { nextId } from "./ids.js";
-import { parseFrontmatter, serializeAdr } from "./markdown.js";
-import type { NodusStore } from "./store.js";
-import type { Adr, AdrFrontmatter, AdrStatus, ApprovalRecord } from "./types.js";
+import { readIfExists, sha256, todayIso, writeAtomic } from "../core/fsutil.js";
+import { nextId } from "../core/ids.js";
+import { parseFrontmatter, serializeAdr } from "../core/markdown.js";
+import type { NodusStore } from "../core/store.js";
+import type { Adr, AdrFrontmatter, AdrStatus, ApprovalRecord } from "../core/types.js";
 
 const RULES_FENCE_RE = /```nodus-rules\n([\s\S]*?)```/;
 

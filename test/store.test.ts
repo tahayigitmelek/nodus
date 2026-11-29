@@ -2,9 +2,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { renumberId } from "../src/ids.js";
-import { NodusStore } from "../src/store.js";
-import { runSync } from "../src/sync.js";
+import { renumberId } from "../src/core/ids.js";
+import { NodusStore } from "../src/core/store.js";
+import { runSync } from "../src/domain/sync.js";
 
 const tmpDirs: string[] = [];
 function makeTmp(): string {

@@ -14588,15 +14588,15 @@ var require_dist2 = __commonJS({
   }
 });
 
-// src/cli.ts
+// src/interfaces/cli.ts
 import fs11 from "node:fs";
 import readline from "node:readline/promises";
 
-// src/adr.ts
+// src/domain/adr.ts
 import fs3 from "node:fs";
 import path3 from "node:path";
 
-// src/fsutil.ts
+// src/core/fsutil.ts
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -14660,11 +14660,12 @@ function nowIso(now = /* @__PURE__ */ new Date()) {
   return now.toISOString();
 }
 
-// src/ids.ts
+// src/core/ids.ts
 import fs2 from "node:fs";
 import path2 from "node:path";
 var PAD_WIDTH = {
   T: 3,
+  U: 3,
   M: 2,
   R: 3,
   ADR: 4,
@@ -14705,7 +14706,7 @@ function nextId(nodusDir, prefix) {
   return formatId(prefix, scanMaxId(nodusDir, prefix) + 1);
 }
 function prefixOf(id) {
-  const m = /^(T|M|R|ADR|B|D)-\d+$/.exec(id.trim());
+  const m = /^(T|U|M|R|ADR|B|D)-\d+$/.exec(id.trim());
   return m ? m[1] : void 0;
 }
 function renumberId(nodusDir, oldId, targetFile) {
@@ -14783,7 +14784,7 @@ function renumberId(nodusDir, oldId, targetFile) {
   return { oldId, newId: replacement, updatedFiles };
 }
 
-// src/markdown.ts
+// src/core/markdown.ts
 var import_yaml = __toESM(require_dist(), 1);
 var HEADING_RE = /^##\s+([A-Z]+-\d+)\s*(?:·|-|:|\s)\s*(.*)$/;
 var TOP_HEADING_RE = /^#\s+(.+)$/;
@@ -14984,7 +14985,7 @@ ${body.trim()}`;
   return parts.join("\n\n") + "\n";
 }
 
-// src/adr.ts
+// src/domain/adr.ts
 var RULES_FENCE_RE = /```nodus-rules\n([\s\S]*?)```/;
 function extractNodusRulesBlock(archContent) {
   const m = RULES_FENCE_RE.exec(archContent);
@@ -15187,12 +15188,12 @@ function readApprovalLedger(store) {
   return records;
 }
 
-// src/audit.ts
+// src/domain/audit.ts
 var import_yaml2 = __toESM(require_dist(), 1);
 import fs4 from "node:fs";
 import path4 from "node:path";
 
-// src/git.ts
+// src/core/git.ts
 import { execFileSync } from "node:child_process";
 function git(root, args) {
   try {
@@ -15242,7 +15243,7 @@ function gitChangedFiles(root, sinceHead) {
   return [...files].sort();
 }
 
-// src/audit.ts
+// src/domain/audit.ts
 function globToRegex(glob) {
   const norm = glob.replace(/\\/g, "/").replace(/^\.\//, "");
   let re = "^";
@@ -15600,11 +15601,11 @@ _Ref: ${input2.adr_id}_`;
   });
 }
 
-// src/sessions.ts
+// src/domain/sessions.ts
 import fs5 from "node:fs";
 import path6 from "node:path";
 
-// src/identity.ts
+// src/core/identity.ts
 import { execFileSync as execFileSync2 } from "node:child_process";
 import path5 from "node:path";
 var KNOWN = [
@@ -15683,7 +15684,7 @@ function resolveSessionKey(agent, explicitKey, env = process.env) {
   return `${agent}-${hostPid ?? process.pid}`;
 }
 
-// src/sessions.ts
+// src/domain/sessions.ts
 var ATTACH_WINDOW_MS = 10 * 60 * 1e3;
 function formatSessionMarkdown(s) {
   const lines = [
@@ -15877,15 +15878,15 @@ function autoCloseStaleSessions(store, maxAgeMs = 24 * 60 * 60 * 1e3) {
   return closed;
 }
 
-// src/sync.ts
+// src/domain/sync.ts
 import fs7 from "node:fs";
 import path9 from "node:path";
 
-// src/store.ts
+// src/core/store.ts
 import fs6 from "node:fs";
 import path8 from "node:path";
 
-// src/config.ts
+// src/core/config.ts
 var import_yaml3 = __toESM(require_dist(), 1);
 import path7 from "node:path";
 var DEFAULT_CONFIG = {
@@ -15925,7 +15926,7 @@ function saveConfig(nodusDir, config2) {
   writeAtomic(path7.join(nodusDir, "config.yaml"), import_yaml3.default.stringify(config2));
 }
 
-// src/store.ts
+// src/core/store.ts
 var TASK_META_ORDER = ["status", "priority", "milestone", "owner", "depends_on", "adrs", "created", "updated"];
 var MILESTONE_META_ORDER = ["status", "target_date", "created", "updated"];
 var REQ_META_ORDER = ["status", "priority", "milestone", "created", "updated"];
@@ -16257,7 +16258,7 @@ ${line}` : line;
       const file2 = this.p("planning/TASKS.md");
       const raw = readIfExists(file2) ?? "# Tasks\n\n# Done\n";
       const parsed = parseBlocksFile(raw);
-      const id = nextId(this.nodusDir, "T");
+      const id = nextId(this.nodusDir, input2.prefix ?? "T");
       const today = todayIso();
       const task = {
         id,
@@ -16685,7 +16686,7 @@ function debtToBlock(d) {
   return { id: d.id, title: d.title, meta: meta3, body: d.body };
 }
 
-// src/sync.ts
+// src/domain/sync.ts
 function findCycles(edges) {
   const visited = /* @__PURE__ */ new Set();
   const stack = /* @__PURE__ */ new Set();
@@ -16864,7 +16865,7 @@ function runSync(store, opts = {}) {
   });
 }
 
-// src/brief.ts
+// src/domain/brief.ts
 var PRIORITY_RANK = {
   critical: 0,
   high: 1,
@@ -16960,7 +16961,7 @@ ${lastClosed.summary ?? "_No summary._"}`
   return out;
 }
 
-// src/hooks.ts
+// src/interfaces/hooks.ts
 function allowOutput(format, context) {
   if (!context) return "";
   if (format === "antigravity") {
@@ -17077,7 +17078,7 @@ function runHook(hookName, opts) {
   return { code: 0, stdout: "", stderr: "" };
 }
 
-// src/hooksconfig.ts
+// src/interfaces/hooksconfig.ts
 import path10 from "node:path";
 function hooksConfig(host, bin) {
   const exe = path10.resolve(bin);
@@ -46540,7 +46541,7 @@ var StdioServerTransport = class {
   }
 };
 
-// src/scan.ts
+// src/domain/scan.ts
 import fs8 from "node:fs";
 import path11 from "node:path";
 var IGNORE_DIRS = /* @__PURE__ */ new Set([
@@ -46655,7 +46656,7 @@ function applyScanToInit(store, agent, scan) {
   store.updateProjectSection(agent, "Tech Stack", stackLines.join("\n"));
 }
 
-// src/ui.ts
+// src/interfaces/ui.ts
 import crypto2 from "node:crypto";
 import fs9 from "node:fs";
 import http from "node:http";
@@ -46916,7 +46917,7 @@ function sectionHead(id, title, ico, count, extra = "") {
   return `<div class="head"><h2 id="${esc2(id)}">${icon(ico, 14)}<span>${esc2(title)}</span>${count === void 0 ? "" : `<span class="count">${count}</span>`}</h2>${extra}</div>`;
 }
 
-// src/brand.ts
+// src/core/brand.ts
 var NODUS_ACCENT = "#5CE1E6";
 var NODUS_MARK = [
   "###..###",
@@ -46929,7 +46930,7 @@ var NODUS_MARK = [
   "###..###"
 ];
 
-// src/ui.ts
+// src/interfaces/ui.ts
 var IDLE_TIMEOUT_MS = 0;
 function isPidAlive(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
@@ -46998,6 +46999,36 @@ function collectNodusFiles(nodusDir) {
   walk(nodusDir);
   return out.sort();
 }
+function renderFileTree(files, selectedFile) {
+  const rootFiles = [];
+  const folders = /* @__PURE__ */ new Map();
+  for (const f of files) {
+    const slash = f.indexOf("/");
+    if (slash === -1) {
+      rootFiles.push(f);
+    } else {
+      const dir = f.slice(0, slash);
+      const list = folders.get(dir) ?? [];
+      list.push(f);
+      folders.set(dir, list);
+    }
+  }
+  const renderBtn = (f, label) => `<a class="file-btn${f === selectedFile ? " active" : ""}" href="/?tab=files&file=${encodeURIComponent(f)}" title="${esc2(f)}">${esc2(label)}</a>`;
+  const parts = [];
+  if (rootFiles.length) {
+    parts.push(`<details class="folder-group" open>
+      <summary class="folder-summary"><span>.nodus/</span><span class="count">${rootFiles.length}</span></summary>
+      <div class="folder-files">${rootFiles.map((f) => renderBtn(f, f)).join("")}</div>
+    </details>`);
+  }
+  for (const [dir, items] of [...folders.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    parts.push(`<details class="folder-group" open>
+      <summary class="folder-summary"><span>${esc2(dir)}/</span><span class="count">${items.length}</span></summary>
+      <div class="folder-files">${items.map((f) => renderBtn(f, f.slice(dir.length + 1))).join("")}</div>
+    </details>`);
+  }
+  return parts.join("");
+}
 var EXTRA_CSS = `
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .tab { padding: 5px 10px; border: 1px solid var(--line); border-radius: 2px; background: var(--surface); color: var(--dim); cursor: pointer; font: 12px var(--mono); }
@@ -47012,13 +47043,23 @@ var EXTRA_CSS = `
 .task { padding: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 2px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
 .task.active { border-color: var(--accent); }
 .task.error { border-color: var(--err); }
-.adr-form { margin-top: 12px; padding: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 2px; display: grid; gap: 8px; }
-.adr-form .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.file-grid { display: grid; grid-template-columns: 240px 1fr; gap: 12px; }
+.task-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.adr-form, .create-form { margin-top: 10px; padding: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 2px; display: grid; gap: 8px; }
+.adr-form .row, .create-form .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.create-box { margin-bottom: 14px; }
+.create-box > summary { cursor: pointer; font: 600 12px var(--mono); color: var(--accent); list-style: none; display: flex; align-items: center; gap: 6px; }
+.create-box > summary::-webkit-details-marker { display: none; }
+.create-form textarea, .create-form select, .create-form input { width: 100%; box-sizing: border-box; font: 12px var(--mono); padding: 6px 8px; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 2px; }
+.create-form .row > * { flex: 1; min-width: 140px; width: auto; }
+.file-grid { display: grid; grid-template-columns: 260px 1fr; gap: 12px; align-items: start; }
 @media (max-width: 720px) { .file-grid { grid-template-columns: 1fr; } }
-.file-list { display: flex; flex-direction: column; gap: 4px; }
-.file-btn { text-align: left; padding: 6px 8px; background: var(--surface); border: 1px solid var(--line); color: var(--dim); font: 12px var(--mono); cursor: pointer; border-radius: 2px; }
+.file-list { display: flex; flex-direction: column; gap: 8px; }
+.folder-group { border: 1px solid var(--line); border-radius: 2px; background: var(--surface); padding: 6px; }
+.folder-summary { display: flex; justify-content: space-between; align-items: center; cursor: pointer; font: 600 12px var(--mono); color: var(--text); padding: 2px 4px; }
+.folder-files { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; padding-left: 8px; border-left: 1px solid var(--line); }
+.file-btn { text-align: left; padding: 5px 8px; background: var(--bg); border: 1px solid transparent; color: var(--dim); font: 12px var(--mono); cursor: pointer; border-radius: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-btn.active, .file-btn:hover { color: var(--text); border-color: var(--accent); }
+.file-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--line); font: 12px var(--mono); }
 .flash { padding: 8px 12px; margin-top: 12px; border: 1px solid var(--accent); background: var(--surface); border-radius: 2px; }
 .flash.err { border-color: var(--err); color: var(--err); }
 `;
@@ -47057,22 +47098,73 @@ function renderUiHtml(store, actionNonces, opts = {}) {
       body: `${progressBar(done, mTasks.length)}${m.body ? `<p>${esc2(m.body)}</p>` : ""}`
     });
   }).join("")}</div>` : emptyState("No milestones yet", "Add one with nodus_milestone_add");
+  const taskFormNonce = crypto2.randomBytes(16).toString("hex");
+  actionNonces.set("__add_task__", taskFormNonce);
+  const milestoneOpts = milestones.map((m) => `<option value="${esc2(m.id)}">${esc2(m.id)} \xB7 ${esc2(m.title)}</option>`).join("");
+  const addTaskForm = `<details class="panel create-box">
+    <summary>+ Add Manual Task (U-xxx)</summary>
+    <form class="create-form" method="POST" action="/api/task/add">
+      <input type="hidden" name="form_nonce" value="${esc2(taskFormNonce)}"/>
+      <div class="row">
+        <input name="title" placeholder="Task title (required)" required style="flex:2;min-width:220px"/>
+        <select name="priority">
+          <option value="high">priority: high</option>
+          <option value="medium" selected>priority: medium</option>
+          <option value="low">priority: low</option>
+        </select>
+        <select name="status">
+          <option value="todo" selected>status: todo</option>
+          <option value="in_progress">status: in_progress</option>
+          <option value="blocked">status: blocked</option>
+        </select>
+      </div>
+      <div class="row">
+        <select name="milestone">
+          <option value="">milestone: none</option>
+          ${milestoneOpts}
+        </select>
+        <input name="owner" data-remember="approver" placeholder="Owner (default: human)"/>
+      </div>
+      <textarea name="body" rows="2" placeholder="Details, acceptance criteria, or notes (optional)"></textarea>
+      <div><button class="btn primary" type="submit">${icon("task", 12)} Add Task</button></div>
+    </form>
+  </details>`;
   const cols = ["todo", "in_progress", "blocked", "done"];
   const taskCol = (status) => {
     const items = tasks.filter((t) => t.status === status);
     const listHtml = items.length ? items.map((t) => {
       const waits = store.unmetDependencies(t, tasks);
       const meta3 = [t.priority, t.owner ? `@${t.owner}` : "", waits.length ? `waits on ${waits.join(",")}` : ""].filter(Boolean).join(" \xB7 ");
+      const isUserTask = t.id.startsWith("U-");
       return `<li class="task ${TONE[status] ?? "idle"}" data-search="${esc2((t.id + " " + t.title + " " + (t.owner ?? "")).toLowerCase())}">
-              <b>${esc2(t.title)}</b>
+              <div class="task-head"><b>${esc2(t.title)}</b>${isUserTask ? tag("user", "active") : ""}</div>
               <span class="dim">${esc2(t.id)}${meta3 ? " \xB7 " + esc2(meta3) : ""}</span>
             </li>`;
     }).join("") : `<li class="dim">\u2014</li>`;
     return `<div class="col"><h3>${tag(status, TONE[status] ?? "idle")}<span class="count">${items.length}</span></h3><ul>${listHtml}</ul></div>`;
   };
-  const tasksHtml = `<div class="grid board">${cols.map(taskCol).join("")}</div>
+  const tasksHtml = `${addTaskForm}<div class="grid board">${cols.map(taskCol).join("")}</div>
     ${backlog.length ? `<section>${sectionHead("backlog", "Backlog", "summary", backlog.length)}<div class="grid">${backlog.map((b) => card({ title: `${b.id} \xB7 ${b.title}`, tags: tag(b.priority), body: b.body ? `<p>${esc2(b.body)}</p>` : "<p class='dim'>No notes.</p>" })).join("")}</div></section>` : ""}`;
-  const adrsHtml = adrs.length ? `<div class="grid">${adrs.map((a) => {
+  const adrFormNonce = crypto2.randomBytes(16).toString("hex");
+  actionNonces.set("__propose_adr__", adrFormNonce);
+  const proposeAdrForm = `<details class="panel create-box"${adrs.length === 0 ? " open" : ""}>
+    <summary>+ Propose New ADR</summary>
+    <form class="create-form" method="POST" action="/api/adr/propose">
+      <input type="hidden" name="form_nonce" value="${esc2(adrFormNonce)}"/>
+      <div class="row">
+        <input name="title" placeholder="ADR title (e.g. Use PostgreSQL for primary storage)" required style="flex:2;min-width:220px"/>
+        <input name="author" data-remember="approver" placeholder="Your name (default: human)"/>
+      </div>
+      <textarea name="context" rows="3" placeholder="Context: What is the issue or motivation? (required)" required></textarea>
+      <textarea name="decision" rows="3" placeholder="Decision: What change are we making? (required)" required></textarea>
+      <div class="row">
+        <textarea name="consequences" rows="2" placeholder="Consequences (optional)"></textarea>
+        <textarea name="alternatives" rows="2" placeholder="Alternatives considered (optional)"></textarea>
+      </div>
+      <div><button class="btn primary" type="submit">${icon("adr", 12)} Propose ADR</button></div>
+    </form>
+  </details>`;
+  const adrsListHtml = adrs.length ? `<div class="grid">${adrs.map((a) => {
     const fm = a.frontmatter;
     let approveForm = "";
     if (fm.status === "proposed") {
@@ -47081,10 +47173,10 @@ function renderUiHtml(store, actionNonces, opts = {}) {
       approveForm = `<form class="adr-form" method="POST" action="/api/adr/decide">
               <input type="hidden" name="id" value="${esc2(fm.id)}"/>
               <input type="hidden" name="nonce" value="${esc2(nonce)}"/>
-              <div class="dim">Human Decision Gate (type <code>${esc2(fm.id)}</code> to confirm):</div>
+              <input type="hidden" name="confirm_id" value="${esc2(fm.id)}"/>
+              <div class="dim">Human Decision Gate \xB7 <code>${esc2(fm.id)}</code>:</div>
               <div class="row">
-                <input name="approver" placeholder="Your name" required style="width:160px"/>
-                <input name="confirm_id" placeholder="Type ${esc2(fm.id)}" required style="width:140px"/>
+                <input name="approver" data-remember="approver" placeholder="Your name" required style="width:160px"/>
                 <input name="note" placeholder="Optional note" style="flex:1;min-width:160px"/>
               </div>
               <div class="row">
@@ -47101,7 +47193,8 @@ function renderUiHtml(store, actionNonces, opts = {}) {
       attrs: `data-search="${esc2((fm.id + " " + fm.title + " " + fm.status).toLowerCase())}"`,
       body: `<pre>${esc2(a.body)}</pre>${approveForm}`
     });
-  }).join("")}</div>` : emptyState("No ADRs yet", "Propose one with nodus_adr_propose");
+  }).join("")}</div>` : emptyState("No ADRs yet", "Use the form above or nodus_adr_propose");
+  const adrsHtml = `${proposeAdrForm}${adrsListHtml}`;
   const sessionsHtml = sessions.length ? `<div class="grid">${sessions.map(
     (s) => card({
       title: `${s.agent} \u2014 ${s.goal || s.filename}`,
@@ -47125,11 +47218,14 @@ function renderUiHtml(store, actionNonces, opts = {}) {
   </div>`;
   const selectedFile = opts.selectedFile && files.includes(opts.selectedFile) ? opts.selectedFile : files[0];
   const fileContent = selectedFile ? readIfExists(store.p(selectedFile)) ?? "" : "";
+  const fileLines = fileContent ? fileContent.split("\n").length : 0;
+  const fileBreadcrumb = selectedFile ? selectedFile.split("/").join(" / ") : "";
   const filesHtml = files.length ? `<div class="file-grid">
-        <div class="file-list">${files.map(
-    (f) => `<a class="file-btn${f === selectedFile ? " active" : ""}" href="/?tab=files&file=${encodeURIComponent(f)}">${esc2(f)}</a>`
-  ).join("")}</div>
-        <div class="panel"><div class="dim">${esc2(selectedFile)}</div><pre>${esc2(fileContent)}</pre></div>
+        <div class="file-list">${renderFileTree(files, selectedFile)}</div>
+        <div class="panel">
+          <div class="file-head"><span>${esc2(fileBreadcrumb)}</span><span class="dim">${fileLines} lines</span></div>
+          <pre>${esc2(fileContent)}</pre>
+        </div>
       </div>` : emptyState("No files in .nodus");
   const tabs = [
     ["overview", "Overview"],
@@ -47198,6 +47294,14 @@ ${headerBar({
     });
   });
 
+  const savedApprover = localStorage.getItem('nodus_approver') || '';
+  document.querySelectorAll('input[data-remember="approver"]').forEach(el => {
+    if (!el.value && savedApprover) el.value = savedApprover;
+    el.addEventListener('change', () => {
+      if (el.value.trim()) localStorage.setItem('nodus_approver', el.value.trim());
+    });
+  });
+
   const es = new EventSource('/events');
   const badge = document.getElementById('live-badge');
   es.addEventListener('change', () => location.reload());
@@ -47235,6 +47339,21 @@ async function startUiServer(store, opts = {}) {
       idleTimer.unref();
     }
   };
+  const readPostParams = (req, cb) => {
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => {
+      const rawBody = Buffer.concat(chunks).toString("utf8");
+      const ct = req.headers["content-type"] ?? "";
+      const params = ct.includes("application/json") ? JSON.parse(rawBody) : Object.fromEntries(new URLSearchParams(rawBody).entries());
+      cb(params);
+    });
+  };
+  const renderFlash = (res, status, activeTab, msg) => {
+    const html = renderUiHtml(store, actionNonces, { activeTab, flash: { msg, err: true } });
+    res.writeHead(status, { "Content-Type": "text/html; charset=utf-8" });
+    res.end(html);
+  };
   const server = http.createServer((req, res) => {
     resetIdle();
     const u = new URL(req.url ?? "/", "http://127.0.0.1");
@@ -47250,15 +47369,10 @@ async function startUiServer(store, opts = {}) {
       return;
     }
     if (req.method === "POST" && u.pathname === "/api/adr/decide") {
-      const chunks = [];
-      req.on("data", (c) => chunks.push(c));
-      req.on("end", () => {
-        const rawBody = Buffer.concat(chunks).toString("utf8");
-        const ct = req.headers["content-type"] ?? "";
-        const params = ct.includes("application/json") ? JSON.parse(rawBody) : Object.fromEntries(new URLSearchParams(rawBody).entries());
+      readPostParams(req, (params) => {
         const id = params.id ?? "";
         const nonce = params.nonce ?? "";
-        const confirmId = params.confirm_id ?? "";
+        const confirmId = params.confirm_id ?? id;
         const decision = params.decision;
         const approver = (params.approver ?? "").trim();
         const note = params.note;
@@ -47269,12 +47383,7 @@ async function startUiServer(store, opts = {}) {
           return;
         }
         if (confirmId !== id) {
-          const html = renderUiHtml(store, actionNonces, {
-            activeTab: "adrs",
-            flash: { msg: `Confirmation mismatch: type "${id}" exactly to ${decision}.`, err: true }
-          });
-          res.writeHead(400, { "Content-Type": "text/html; charset=utf-8" });
-          res.end(html);
+          renderFlash(res, 400, "adrs", `Confirmation mismatch: expected "${id}".`);
           return;
         }
         if (!approver || decision !== "accepted" && decision !== "rejected") {
@@ -47288,12 +47397,77 @@ async function startUiServer(store, opts = {}) {
           res.writeHead(303, { Location: "/?tab=adrs" });
           res.end();
         } catch (err) {
-          const html = renderUiHtml(store, actionNonces, {
-            activeTab: "adrs",
-            flash: { msg: err.message, err: true }
+          renderFlash(res, 409, "adrs", err.message);
+        }
+      });
+      return;
+    }
+    if (req.method === "POST" && u.pathname === "/api/adr/propose") {
+      readPostParams(req, (params) => {
+        const nonce = params.form_nonce ?? params.nonce ?? "";
+        const expectedNonce = actionNonces.get("__propose_adr__");
+        if (!expectedNonce || nonce !== expectedNonce) {
+          res.writeHead(403, { "Content-Type": "text/plain" });
+          res.end("Forbidden: invalid or expired form nonce");
+          return;
+        }
+        const title = (params.title ?? "").trim();
+        const context = (params.context ?? "").trim();
+        const decision = (params.decision ?? "").trim();
+        const author = (params.author ?? "").trim() || "human";
+        const consequences = (params.consequences ?? "").trim() || void 0;
+        const alternatives = (params.alternatives ?? "").trim() || void 0;
+        if (!title || !context || !decision) {
+          renderFlash(res, 400, "adrs", "ADR title, context, and decision are required.");
+          return;
+        }
+        try {
+          actionNonces.delete("__propose_adr__");
+          proposeAdr(store, author, { title, context, decision, consequences, alternatives });
+          res.writeHead(303, { Location: "/?tab=adrs" });
+          res.end();
+        } catch (err) {
+          renderFlash(res, 409, "adrs", err.message);
+        }
+      });
+      return;
+    }
+    if (req.method === "POST" && u.pathname === "/api/task/add") {
+      readPostParams(req, (params) => {
+        const nonce = params.form_nonce ?? params.nonce ?? "";
+        const expectedNonce = actionNonces.get("__add_task__");
+        if (!expectedNonce || nonce !== expectedNonce) {
+          res.writeHead(403, { "Content-Type": "text/plain" });
+          res.end("Forbidden: invalid or expired form nonce");
+          return;
+        }
+        const title = (params.title ?? "").trim();
+        if (!title) {
+          renderFlash(res, 400, "tasks", "Task title is required.");
+          return;
+        }
+        const rawPriority = params.priority ?? "medium";
+        const priority = rawPriority === "high" || rawPriority === "low" ? rawPriority : "medium";
+        const rawStatus = params.status ?? "todo";
+        const status = rawStatus === "in_progress" || rawStatus === "blocked" || rawStatus === "done" ? rawStatus : "todo";
+        const owner = (params.owner ?? "").trim() || void 0;
+        const milestone = (params.milestone ?? "").trim() || void 0;
+        const body = (params.body ?? "").trim() || void 0;
+        try {
+          actionNonces.delete("__add_task__");
+          store.addTask(owner ?? "human", {
+            title,
+            priority,
+            status,
+            milestone,
+            owner,
+            body,
+            prefix: "U"
           });
-          res.writeHead(409, { "Content-Type": "text/html; charset=utf-8" });
-          res.end(html);
+          res.writeHead(303, { Location: "/?tab=tasks" });
+          res.end();
+        } catch (err) {
+          renderFlash(res, 409, "tasks", err.message);
         }
       });
       return;
@@ -47402,7 +47576,7 @@ async function ensureUiServerDaemon(store, opts = {}) {
   return { url: ui.url, port: ui.port, reused: ui.reused };
 }
 
-// src/mcp.ts
+// src/interfaces/mcp.ts
 var VERSION = true ? "0.1.0" : "0.1.0";
 var ok = (data) => ({
   content: [{ type: "text", text: typeof data === "string" ? data : JSON.stringify(data, null, 2) }]
@@ -47835,7 +48009,7 @@ async function runMcpServer(root) {
   await server.connect(transport);
 }
 
-// src/snippet.ts
+// src/interfaces/snippet.ts
 import fs10 from "node:fs";
 import path13 from "node:path";
 var SNIPPET = `<!-- nodus:begin -->
@@ -47866,7 +48040,7 @@ function instructionFiles(root, files) {
   });
 }
 
-// src/cli.ts
+// src/interfaces/cli.ts
 function parseArgs(argv) {
   const positionals = [];
   const flags = {};
