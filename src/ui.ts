@@ -33,7 +33,7 @@ interface UiStateFile {
   started: string;
 }
 
-const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+const IDLE_TIMEOUT_MS = 0;
 
 function isPidAlive(pid: number): boolean {
   if (!Number.isInteger(pid) || pid <= 0) return false;
@@ -46,7 +46,8 @@ function isPidAlive(pid: number): boolean {
 }
 
 export function readRunningUi(store: NodusStore): UiStateFile | undefined {
-  const raw = readIfExists(store.p(".runtime/ui.json"));
+  const file = store.p(".runtime/ui.json");
+  const raw = readIfExists(file);
   if (!raw) return undefined;
   try {
     const parsed = JSON.parse(raw) as UiStateFile;
@@ -54,6 +55,7 @@ export function readRunningUi(store: NodusStore): UiStateFile | undefined {
   } catch {
     // ignore corrupt ui.json
   }
+  fs.rmSync(file, { force: true });
   return undefined;
 }
 
@@ -522,9 +524,7 @@ export async function startUiServer(
   writeAtomic(store.p(".runtime/ui.json"), JSON.stringify(state, null, 2));
   resetIdle();
 
-  server.on("close", () => {
-    watcher?.close();
-    if (idleTimer) clearTimeout(idleTimer);
+  const cleanup = () => {
     try {
       const cur = readIfExists(store.p(".runtime/ui.json"));
       if (cur && JSON.parse(cur).pid === process.pid) {
@@ -533,6 +533,22 @@ export async function startUiServer(
     } catch {
       // ignore
     }
+  };
+
+  process.once("SIGINT", () => {
+    cleanup();
+    process.exit(0);
+  });
+  process.once("SIGTERM", () => {
+    cleanup();
+    process.exit(0);
+  });
+  process.once("exit", cleanup);
+
+  server.on("close", () => {
+    watcher?.close();
+    if (idleTimer) clearTimeout(idleTimer);
+    cleanup();
   });
 
   if (opts.open) openBrowser(url);
@@ -543,4 +559,45 @@ export async function startUiServer(
     reused: false,
     close: () => server.close(),
   };
+}
+
+export async function ensureUiServerDaemon(
+  store: NodusStore,
+  opts: { port?: number; open?: boolean } = {},
+): Promise<{ url: string; port: number; reused: boolean }> {
+  store.ensureExists();
+  const existing = readRunningUi(store);
+  if (existing) {
+    if (opts.open) openBrowser(existing.url);
+    return { url: existing.url, port: existing.port, reused: true };
+  }
+
+  const entry = process.argv[1];
+  if (entry && !entry.endsWith(".ts")) {
+    const args = [entry, "ui"];
+    if (opts.port !== undefined) args.push("--port", String(opts.port));
+    try {
+      const child = spawn(process.execPath, args, {
+        cwd: store.root,
+        env: { ...process.env, NODUS_ROOT: store.root },
+        detached: true,
+        stdio: "ignore",
+      });
+      child.unref();
+
+      for (let i = 0; i < 40; i++) {
+        await new Promise((r) => setTimeout(r, 50));
+        const live = readRunningUi(store);
+        if (live) {
+          if (opts.open) openBrowser(live.url);
+          return { url: live.url, port: live.port, reused: false };
+        }
+      }
+    } catch {
+      // fall through to in-process fallback
+    }
+  }
+
+  const ui = await startUiServer(store, { port: opts.port, open: opts.open });
+  return { url: ui.url, port: ui.port, reused: ui.reused };
 }

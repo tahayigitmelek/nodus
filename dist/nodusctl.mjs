@@ -46930,7 +46930,7 @@ var NODUS_MARK = [
 ];
 
 // src/ui.ts
-var IDLE_TIMEOUT_MS = 30 * 60 * 1e3;
+var IDLE_TIMEOUT_MS = 0;
 function isPidAlive(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try {
@@ -46941,13 +46941,15 @@ function isPidAlive(pid) {
   }
 }
 function readRunningUi(store) {
-  const raw = readIfExists(store.p(".runtime/ui.json"));
+  const file2 = store.p(".runtime/ui.json");
+  const raw = readIfExists(file2);
   if (!raw) return void 0;
   try {
     const parsed = JSON.parse(raw);
     if (isPidAlive(parsed.pid)) return parsed;
   } catch {
   }
+  fs9.rmSync(file2, { force: true });
   return void 0;
 }
 function openBrowser(url2) {
@@ -47335,9 +47337,7 @@ data: ${JSON.stringify({ file: filename })}
   const state = { pid: process.pid, port, url: url2, started: (/* @__PURE__ */ new Date()).toISOString() };
   writeAtomic(store.p(".runtime/ui.json"), JSON.stringify(state, null, 2));
   resetIdle();
-  server.on("close", () => {
-    watcher?.close();
-    if (idleTimer) clearTimeout(idleTimer);
+  const cleanup = () => {
     try {
       const cur = readIfExists(store.p(".runtime/ui.json"));
       if (cur && JSON.parse(cur).pid === process.pid) {
@@ -47345,6 +47345,20 @@ data: ${JSON.stringify({ file: filename })}
       }
     } catch {
     }
+  };
+  process.once("SIGINT", () => {
+    cleanup();
+    process.exit(0);
+  });
+  process.once("SIGTERM", () => {
+    cleanup();
+    process.exit(0);
+  });
+  process.once("exit", cleanup);
+  server.on("close", () => {
+    watcher?.close();
+    if (idleTimer) clearTimeout(idleTimer);
+    cleanup();
   });
   if (opts.open) openBrowser(url2);
   return {
@@ -47353,6 +47367,39 @@ data: ${JSON.stringify({ file: filename })}
     reused: false,
     close: () => server.close()
   };
+}
+async function ensureUiServerDaemon(store, opts = {}) {
+  store.ensureExists();
+  const existing = readRunningUi(store);
+  if (existing) {
+    if (opts.open) openBrowser(existing.url);
+    return { url: existing.url, port: existing.port, reused: true };
+  }
+  const entry = process.argv[1];
+  if (entry && !entry.endsWith(".ts")) {
+    const args = [entry, "ui"];
+    if (opts.port !== void 0) args.push("--port", String(opts.port));
+    try {
+      const child = spawn(process.execPath, args, {
+        cwd: store.root,
+        env: { ...process.env, NODUS_ROOT: store.root },
+        detached: true,
+        stdio: "ignore"
+      });
+      child.unref();
+      for (let i = 0; i < 40; i++) {
+        await new Promise((r) => setTimeout(r, 50));
+        const live = readRunningUi(store);
+        if (live) {
+          if (opts.open) openBrowser(live.url);
+          return { url: live.url, port: live.port, reused: false };
+        }
+      }
+    } catch {
+    }
+  }
+  const ui = await startUiServer(store, { port: opts.port, open: opts.open });
+  return { url: ui.url, port: ui.port, reused: ui.reused };
 }
 
 // src/mcp.ts
@@ -47776,7 +47823,7 @@ function createNodusMcpServer(root) {
     "Start or reuse the local nodus web UI server and return its URL.",
     { open: external_exports.boolean().optional() },
     async ({ open: open2 }) => {
-      const ui = await startUiServer(store, { open: open2 });
+      const ui = await ensureUiServerDaemon(store, { open: open2 });
       return ok({ url: ui.url, port: ui.port, reused: ui.reused });
     }
   );

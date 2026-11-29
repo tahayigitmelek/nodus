@@ -9,7 +9,7 @@ import { applyScanToInit, scanProject } from "./scan.js";
 import { endSession, listSessions, startSession } from "./sessions.js";
 import { NodusStore } from "./store.js";
 import { runSync } from "./sync.js";
-import { startUiServer } from "./ui.js";
+import { ensureUiServerDaemon } from "./ui.js";
 
 declare const __NODUS_VERSION__: string | undefined;
 const VERSION = typeof __NODUS_VERSION__ === "string" ? __NODUS_VERSION__ : "0.1.0";
@@ -481,7 +481,7 @@ export function createNodusMcpServer(root: string): McpServer {
     "Start or reuse the local nodus web UI server and return its URL.",
     { open: z.boolean().optional() },
     async ({ open }) => {
-      const ui = await startUiServer(store, { open });
+      const ui = await ensureUiServerDaemon(store, { open });
       return ok({ url: ui.url, port: ui.port, reused: ui.reused });
     },
   );
